@@ -1,8 +1,8 @@
 import datetime
 from django.test import TestCase
 from django.utils import timezone
-from django.core.urlresolvers import reverse
-from polls.models import Poll
+from django.urls import reverse
+from polls.models import Choice, Poll
 
 
 class PollMethodTests(TestCase):
@@ -50,20 +50,19 @@ class PollViewTests(TestCase):
         If no polls exist, an appropriate message should be displayed.
         """
         response = self.client.get(reverse('polls:index'))
-        print(response)
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "No polls are available.")
-        self.assertQuerysetEqual(response.context['latest_poll_list'], [])
+        self.assertQuerySetEqual(response.context['latest_poll_list'], [])
 
     def test_index_view_with_a_past_poll(self):
         """
         Polls with a pub_date in the past should be displayed on the index page.
         """
-        create_poll(question="Past poll.", days=-30)
+        poll = create_poll(question="Past poll.", days=-30)
         response = self.client.get(reverse('polls:index'))
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
                 response.context['latest_poll_list'],
-                ['<Poll: Past poll.>']
+                [poll]
                 )
 
     def test_index_view_with_a_future_poll(self):
@@ -74,31 +73,31 @@ class PollViewTests(TestCase):
         create_poll(question="Future poll.", days=30)
         response = self.client.get(reverse('polls:index'))
         self.assertContains(response, "No polls are available.", status_code=200)
-        self.assertQuerysetEqual(response.context['latest_poll_list'], [])
+        self.assertQuerySetEqual(response.context['latest_poll_list'], [])
 
     def test_index_view_with_future_poll_and_past_poll(self):
         """
         Even if both past and future polls exist, only past polls should be 
         displayed.
         """
-        create_poll(question="Past poll.", days=-30)
+        poll = create_poll(question="Past poll.", days=-30)
         create_poll(question="Future poll.", days=30)
         response = self.client.get(reverse('polls:index'))
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
                 response.context['latest_poll_list'],
-                ['<Poll: Past poll.>']
+                [poll]
                 )
 
     def test_index_view_with_two_past_polls(self):
         """
         The polls index page may display multiple polls.
         """
-        create_poll(question="Past poll 1.", days=-30)
-        create_poll(question="Past poll 2.", days=-5)
+        poll1 = create_poll(question="Past poll 1.", days=-30)
+        poll2 = create_poll(question="Past poll 2.", days=-5)
         response = self.client.get(reverse('polls:index'))
-        self.assertQuerysetEqual(
+        self.assertQuerySetEqual(
                 response.context['latest_poll_list'],
-                ['<Poll: Past poll 2.>', '<Poll: Past poll 1.>']
+                [poll2, poll1]
                 )
 
 
@@ -120,3 +119,24 @@ class PollIndexDetailTests(TestCase):
         past_poll = create_poll(question='Past Poll.', days=-5)
         response = self.client.get(reverse('polls:detail', args=(past_poll.id,)))
         self.assertContains(response, past_poll.question, status_code=200)
+
+
+class SmokeTests(TestCase):
+    def test_vote_increments_choice_and_redirects_to_results(self):
+        poll = create_poll(question='Smoke poll.', days=-1)
+        choice = Choice.objects.create(poll=poll, choice_text='Yes')
+        response = self.client.post(reverse('polls:vote', args=(poll.id,)), {'choice': choice.id})
+        self.assertRedirects(response, reverse('polls:results', args=(poll.id,)))
+        choice.refresh_from_db()
+        self.assertEqual(choice.votes, 1)
+        response = self.client.get(reverse('polls:results', args=(poll.id,)))
+        self.assertContains(response, 'Yes -- 1 vote')
+
+    def test_vote_without_choice_redisplays_form(self):
+        poll = create_poll(question='Smoke poll.', days=-1)
+        response = self.client.post(reverse('polls:vote', args=(poll.id,)))
+        self.assertContains(response, "You didn&#x27;t select a choice.")
+
+    def test_admin_login_page_uses_site_branding(self):
+        response = self.client.get(reverse('admin:login'))
+        self.assertContains(response, 'gTavern administration')

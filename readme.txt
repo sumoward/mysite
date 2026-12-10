@@ -1,98 +1,68 @@
+mysite - Django polls tutorial site
 
-	Some stuff to remmeber when setting up the tutorial site.
+Requirements
+------------
+Python 3.15.3 (see .python-version) and Django 6.1.4 (see requirements.txt).
 
-Use python3.2 on command line
+Setup
+-----
+python3.15 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python manage.py migrate
+.venv/bin/python manage.py runserver        # http://127.0.0.1:8000/polls/ and /admin/
+.venv/bin/python manage.py test polls
 
-python3.2 manage.py runserve
+The SQLite database lives at ./sqlite.db (next to manage.py).
+An existing database created by the old Django 1.5 "syncdb" must be upgraded once with:
+.venv/bin/python manage.py migrate --fake-initial
 
-ttp://127.0.0.1:8000/  #for server
+Create an admin user with:
+.venv/bin/python manage.py createsuperuser
 
-python3.2 manage.py syncdb
+Environment variables
+---------------------
+DJANGO_SECRET_KEY     secret key; required when DJANGO_DEBUG is off (a dev-only key is used otherwise)
+DJANGO_DEBUG          "True" (default) or "False"
+DJANGO_ALLOWED_HOSTS  comma-separated host names, needed when DJANGO_DEBUG is off
+DJANGO_SQLITE_PATH    optional override for the SQLite database file
+DJANGO_STATIC_ROOT    optional directory for "manage.py collectstatic"
 
-
+Notes
+-----
 # to make your own app on same level as manage
-python3.2 manage.py startapp polls
+python manage.py startapp polls
 
-#create your model
+# after changing models
+python manage.py makemigrations polls
+python manage.py migrate
+python manage.py sqlmigrate polls 0001   # shows the SQL for a migration
 
+python manage.py check   # checks for any errors in the construction of your models
+python manage.py shell   # gives us a django shell to test in
 
-python3.2 manage.py sql polls
+Define __str__() on your models.
 
-mysql -u root -pqwerty
-show databases;
+Django provides a rich database lookup API that's entirely driven by keyword arguments.
 
-python manage.py validate – Checks for any errors in the construction of your models.
-python manage.py sqlcustom polls – Outputs any custom SQL statements (such as table modifications or constraints) that are defined for the application.
-python manage.py sqlclear polls – Outputs the necessary DROP TABLE statements for this app, according to which tables already exist in your database (if any).
-python manage.py sqlindexes polls – Outputs the CREATE INDEX statements for this app.
-python manage.py sqlall polls – A combination of all the SQL from the sql, sqlcustom, and sqlindexes commands.
+Add an admin.py to each app so that admin knows it's there.
+Useful admin settings: list_display, list_filter, search_fields, date_hierarchy
 
-python3.2 manage.py shell # gives us a django shell to test in
+Django location:
+python -c "import django; print(django.__path__)"
 
-__str__() on Python 3 to your models
+To override a template, copy it from the default directory into templates/ and make changes
+(see templates/admin/base_site.html).
 
-# Django provides a rich database lookup API that's entirely driven by
-# keyword arguments
+python manage.py runserver 0.0.0.0:8000
 
-to get admin working uncomment the lines in url.py and settings.py
-
-superuser: development password :qwerty
-
-add an admin.py to each app so that admin knows its there.
-
-in admin.py, set list desplay.
-useful admin settings:
-ist_display
-
-list_filter[]
-search_fields
-date_hierarchy
-
-
-django location code:
-
- python3.2 -c "
-import sys
-sys.path = sys.path[1:]
-import django
-print(django.__path__)"
-
-
-To override a template, just do the same thing you did with base_site.html
- – copy it from the default directory into your custom directory, and make changes.
- 
- 
- python3.2 manage.py runserver 0.0.0.0:8000
- 
- 
-login:development
-pw:qwerty
-
-I had to add the full path for sqllite to work with views '/home/development/aadevelopment/mysite/sqlite.db'
-
-#The render() function takes the request object as its first argument, a template name as its second argument and a dictionary as its optional third argument.  e.g.
+The render() function takes the request object as its first argument, a template name as its
+second argument and a dictionary as its optional third argument, e.g.
 
 return render(request, 'polls/detail.html', {'poll': poll})
 
-
-#good practice
-
+Good practice for tests:
 a separate TestClass for each model or view
 a separate test method for each set of conditions you want to test
 test method names that describe their function
 
 polls/static/polls/style.css
-
-__end__
-
-
-
-
-
-
-
-
-
-
-
-
