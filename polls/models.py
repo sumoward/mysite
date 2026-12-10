@@ -1,4 +1,4 @@
-from datetime import timedelta
+import datetime
 
 from django.contrib import admin
 from django.db import models
@@ -15,7 +15,7 @@ class Poll(models.Model):
     @admin.display(boolean=True, ordering="pub_date", description="Published recently?")
     def was_published_recently(self):
         now = timezone.now()
-        return now - timedelta(days=1) <= self.pub_date <= now
+        return now - datetime.timedelta(days=1) <= self.pub_date < now
 
 
 class Choice(models.Model):

@@ -6,10 +6,11 @@ the results. Votes are anonymous; the app does not enforce one vote per person.
 
 ## Run locally
 
-Requires Python 3.10–3.14 and Django 5.2 LTS. From the repository root:
+Requires Python 3.15.3 (see `.python-version`) and Django 6.1.4 (see
+`requirements.txt`). From the repository root:
 
 ```sh
-python3 -m venv .venv
+python3.15 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
 
@@ -29,19 +30,21 @@ time in the past and at least two choices. Then visit
 
 | Environment variable | Purpose |
 | --- | --- |
-| `DJANGO_SECRET_KEY` | Required. Generate a new key and keep it out of version control. Use a stable key for a deployment. |
-| `DJANGO_DEBUG` | Defaults to off. Set to `1` only for local development. |
+| `DJANGO_SECRET_KEY` | Required when debug is off. Generate a unique, stable key for deployment and keep it out of version control. Debug mode uses a local-only fallback if unset. |
+| `DJANGO_DEBUG` | On by default for local development. Set to `False` in deployment. |
 | `DJANGO_ALLOWED_HOSTS` | Comma-separated hostnames, without schemes or ports. Set explicitly when debug is off; with debug on, Django allows localhost and loopback by default. |
+| `DJANGO_SQLITE_PATH` | Optional database path. Defaults to `sqlite.db` next to `manage.py`. |
+| `DJANGO_STATIC_ROOT` | Output directory for `python manage.py collectstatic`. |
 
-Migrations create a fresh local database in `db.sqlite3`. The old `sqlite.db`
-was not managed by migrations and isn't upgraded automatically. Keep a backup
-if you need to recover old poll data, and don't reuse credentials or keys from
-the legacy repository.
+Migrations can create a fresh database without the old committed snapshot. If
+you have an SQLite database from the old tutorial, back it up and set
+`DJANGO_SQLITE_PATH` to a new file before following the fresh setup above.
+Don't reuse credentials or keys from the legacy repository.
 
 The development server is not for production. If you deploy, use a production
 WSGI server, configure HTTPS and static-file serving, keep debug off, and review
 `python manage.py check --deploy` and the
-[Django deployment checklist](https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/).
+[Django deployment checklist](https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/).
 
 ## Checks
 
