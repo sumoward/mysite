@@ -1,7 +1,9 @@
 import datetime
-from django.test import TestCase
+
+from django.test import Client, TestCase
 from django.utils import timezone
 from django.urls import reverse
+from django.utils.html import escape
 from polls.models import Choice, Poll
 
 
@@ -140,3 +142,66 @@ class SmokeTests(TestCase):
     def test_admin_login_page_uses_site_branding(self):
         response = self.client.get(reverse('admin:login'))
         self.assertContains(response, 'gTavern administration')
+
+
+class VoteTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.poll = create_poll('Best color?', days=-1)
+        cls.choice = cls.poll.choice_set.create(choice_text='Blue')
+        cls.other_choice = cls.poll.choice_set.create(choice_text='Green')
+        cls.vote_url = reverse('polls:vote', args=[cls.poll.pk])
+        cls.results_url = reverse('polls:results', args=[cls.poll.pk])
+
+    def test_valid_form_submission_increments_only_selected_choice(self):
+        client = Client(enforce_csrf_checks=True)
+        detail = client.get(reverse('polls:detail', args=[self.poll.pk]))
+        self.assertContains(detail, 'name="csrfmiddlewaretoken"')
+        token = client.cookies['csrftoken'].value
+
+        for count in (1, 2):
+            response = client.post(
+                self.vote_url, {'choice': self.choice.pk, 'csrfmiddlewaretoken': token}
+            )
+            self.assertRedirects(response, self.results_url)
+            self.choice.refresh_from_db()
+            self.assertEqual(self.choice.votes, count)
+
+        self.other_choice.refresh_from_db()
+        self.assertEqual(self.other_choice.votes, 0)
+        self.assertContains(client.get(self.results_url), 'Blue -- 2 votes')
+
+    def test_invalid_submissions_do_not_change_votes(self):
+        other_poll = create_poll('Another poll', days=-1)
+        foreign_choice = other_poll.choice_set.create(choice_text='Other')
+        for data in ({}, {'choice': 'invalid'}, {'choice': foreign_choice.pk}):
+            with self.subTest(data=data):
+                response = self.client.post(self.vote_url, data)
+                self.assertContains(response, escape("You didn't select a choice."))
+        for choice in (self.choice, self.other_choice, foreign_choice):
+            choice.refresh_from_db()
+            self.assertEqual(choice.votes, 0)
+
+    def test_get_cannot_vote(self):
+        response = self.client.get(self.vote_url, {'choice': self.choice.pk})
+        self.assertEqual(response.status_code, 405)
+        self.choice.refresh_from_db()
+        self.assertEqual(self.choice.votes, 0)
+
+    def test_post_requires_csrf_token(self):
+        client = Client(enforce_csrf_checks=True)
+        client.get(reverse('polls:detail', args=[self.poll.pk]))
+        response = client.post(self.vote_url, {'choice': self.choice.pk})
+        self.assertEqual(response.status_code, 403)
+        self.choice.refresh_from_db()
+        self.assertEqual(self.choice.votes, 0)
+
+    def test_unpublished_poll_cannot_be_voted_on_or_show_results(self):
+        future_poll = create_poll('Future poll', days=1)
+        choice = future_poll.choice_set.create(choice_text='Future choice')
+        vote_url = reverse('polls:vote', args=[future_poll.pk])
+        results_url = reverse('polls:results', args=[future_poll.pk])
+        self.assertEqual(self.client.post(vote_url, {'choice': choice.pk}).status_code, 404)
+        self.assertEqual(self.client.get(results_url).status_code, 404)
+        choice.refresh_from_db()
+        self.assertEqual(choice.votes, 0)
